@@ -715,13 +715,15 @@ export const EditorPane: React.FC<EditorPaneProps> = ({ resume, onChange }) => {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">Description</label>
+                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                      Key Highlights & Impact (Bullets, one per line)
+                    </label>
                     <textarea
                       value={proj.description}
                       onChange={(e) => updateProject(idx, { description: e.target.value })}
-                      rows={2}
-                      placeholder="Brief overview of project problem, architecture, and impact..."
-                      className="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-indigo-500"
+                      rows={4}
+                      placeholder="• Spearheaded architecture...&#10;• Built high-performance API endpoints..."
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-indigo-500 leading-relaxed font-sans"
                     />
                   </div>
                 </div>
@@ -730,9 +732,51 @@ export const EditorPane: React.FC<EditorPaneProps> = ({ resume, onChange }) => {
           </div>
         )}
 
-        {/* Certifications Tab */}
+        {/* Certifications & Additional Sections Tab */}
         {activeTab === 'certs' && (
           <div className="space-y-6 animate-in fade-in duration-150">
+            {/* Custom Sections (e.g. Engineering Strengths) */}
+            {resume.customSections && resume.customSections.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-sm font-bold text-white uppercase tracking-wider">Custom Sections & Strengths</h2>
+                </div>
+                <div className="space-y-4">
+                  {resume.customSections.map((sec, secIdx) => (
+                    <div key={sec.id} className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                      <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                        <input
+                          type="text"
+                          value={sec.title}
+                          onChange={(e) => {
+                            const updated = [...resume.customSections];
+                            updated[secIdx] = { ...sec, title: e.target.value };
+                            onChange({ ...resume, customSections: updated });
+                          }}
+                          className="bg-transparent font-bold text-xs text-indigo-400 focus:outline-none border-b border-indigo-500/40 pb-0.5"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                          Key Strengths / Bullet Points (One per line)
+                        </label>
+                        <textarea
+                          value={sec.items.join('\n')}
+                          onChange={(e) => {
+                            const updated = [...resume.customSections];
+                            updated[secIdx] = { ...sec, items: e.target.value.split('\n').filter(Boolean) };
+                            onChange({ ...resume, customSections: updated });
+                          }}
+                          rows={4}
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-indigo-500 leading-relaxed font-sans"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Certifications */}
             <div>
               <div className="flex items-center justify-between mb-3">

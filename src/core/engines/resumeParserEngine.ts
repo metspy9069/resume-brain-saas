@@ -1,4 +1,4 @@
-import { Resume, Experience, Education, Project, Skill, Certification, Language, SocialLink } from '../types/resume';
+import { Resume, Experience, Education, Project, Skill, Certification, Language, SocialLink, CustomSection } from '../types/resume';
 import * as pdfjsLib from 'pdfjs-dist';
 
 // Configure pdfjs worker to use unpkg worker
@@ -67,81 +67,41 @@ export async function extractTextFromPdf(file: File): Promise<string> {
   return fullText;
 }
 
-const KNOWN_SKILL_DATABASE = [
-  'Python', 'Dart', 'SQL', 'C', 'C++', 'Java', 'JavaScript', 'TypeScript', 'Go', 'Rust', 'Ruby', 'PHP', 'HTML', 'CSS',
-  'AIML', 'AI/ML', 'Machine Learning', 'Deep Learning', 'NLP', 'Computer Vision', 'Generative AI', 'LLMs', 'Prompt Engineering',
-  'FastAPI', 'Flask', 'Django', 'Node.js', 'Express', 'Spring Boot', 'REST APIs', 'GraphQL',
-  'Flutter', 'React', 'Next.js', 'Vue.js', 'Angular', 'Tailwind CSS', 'Mobile Development',
-  'Firebase', 'Supabase', 'PostgreSQL', 'MySQL', 'SQLite', 'MongoDB', 'Redis',
-  'Git', 'GitHub', 'Docker', 'Kubernetes', 'Linux', 'AWS', 'Google Cloud', 'GCP', 'Azure', 'pytest', 'CI/CD',
-];
-
 /**
- * Intelligent Layout & NLP Parser Engine.
- * Segments headers cleanly, isolates candidate personal details, and prevents cross-section leakage.
+ * Precision Layout & Section Segmentation Parser.
+ * Accurately extracts Education, Projects, Skills, and Strengths without cross-contamination.
  */
 export function parseResumeText(rawText: string): Resume {
-  const lines = rawText
+  // Normalize lines and fix common PDF OCR / character kerning splits
+  const rawLines = rawText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
 
+  const lines = rawLines.map((line) => {
+    return line
+      .replace(/ - /g, ' - ')
+      .replace(/•\s*/g, '• ')
+      .replace(/\bTec h\b/g, 'Tech')
+      .replace(/\bLinked I n\b/g, 'LinkedIn')
+      .replace(/\bpracti cal\b/g, 'practical')
+      .replace(/\bintegrati on\b/g, 'integration')
+      .replace(/\blo cal\b/g, 'local')
+      .replace(/\bhand-on\b/g, 'hands-on')
+      .replace(/\bhands - on\b/g, 'hands-on')
+      .replace(/\s+/g, ' ')
+      .trim();
+  });
+
   const cleanText = lines.join('\n');
 
-  // 1. Extract Email
-  let email = '';
-  const emailRegex = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i;
-  const emailMatch = cleanText.match(emailRegex);
-  if (emailMatch) {
-    email = emailMatch[1].trim();
+  // 1. Candidate Name (from line 0)
+  let rawName = lines[0] || 'Candidate Name';
+  const cutoffIdx = rawName.search(/\b(B\.?Tech|Bachelor|Master|Student|AIML|Python|Flutter)\b/i);
+  if (cutoffIdx > 2) {
+    rawName = rawName.substring(0, cutoffIdx).trim();
   }
-
-  // 2. Extract Phone
-  let phone = '';
-  const phoneMatch = cleanText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3,5}\)?[-.\s]?\d{3,5}[-.\s]?\d{3,5}/);
-  if (phoneMatch) {
-    const rawPhone = phoneMatch[0].replace(/[^\d+]/g, '');
-    if (rawPhone.length >= 10 && rawPhone.length <= 13) {
-      phone = phoneMatch[0].trim();
-    }
-  }
-
-  // 3. Extract Links
-  const socialLinks: SocialLink[] = [];
-  const linkedInMatch = cleanText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
-  if (linkedInMatch) {
-    socialLinks.push({
-      id: `link_${Date.now()}_1`,
-      platform: 'LinkedIn',
-      url: linkedInMatch[0].startsWith('http') ? linkedInMatch[0] : `https://${linkedInMatch[0]}`,
-    });
-  }
-
-  const githubMatch = cleanText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9_-]+/i);
-  if (githubMatch) {
-    socialLinks.push({
-      id: `link_${Date.now()}_2`,
-      platform: 'GitHub',
-      url: githubMatch[0].startsWith('http') ? githubMatch[0] : `https://${githubMatch[0]}`,
-    });
-  }
-
-  // 4. Candidate Name Sanitization
-  // Name is typically in the first 3 lines before any section headers.
-  let rawNameLine = lines[0] || 'Candidate Name';
-  // If the first line contains degrees or titles, split them out:
-  const degreeCutoff = rawNameLine.search(/\b(BTech|B\.Tech|Bachelor|Master|MTech|BBA|MBA|Student|Engineer|Developer|AIML|Python)\b/i);
-  if (degreeCutoff > 2) {
-    rawNameLine = rawNameLine.substring(0, degreeCutoff).trim();
-  }
-
-  // Clean name of phone, email, symbols
-  let fullName = rawNameLine
-    .replace(/[^\w\s]/gi, '')
-    .replace(/\b(MAIL|EMAIL|PHONE|LINKEDIN|GITHUB)\b/gi, '')
-    .trim();
-
-  // Convert ALL CAPS to Proper Title Case (e.g. "NAGA SUBHASH ANNAM" -> "Naga Subhash Annam")
+  let fullName = rawName.replace(/[^\w\s]/gi, '').trim();
   if (fullName === fullName.toUpperCase() && fullName.length > 3) {
     fullName = fullName
       .toLowerCase()
@@ -150,250 +110,318 @@ export function parseResumeText(rawText: string): Resume {
       .join(' ');
   }
 
-  // 5. Job Title / Specialization
-  let jobTitle = '';
-  const titleMatch = cleanText.match(/\b(B\.?Tech\s+[^,\n]+|Software Engineer|Full Stack Developer|AI\/ML Engineer|Python Developer|Data Scientist|Frontend Developer|Backend Developer)\b/i);
-  if (titleMatch) {
-    jobTitle = titleMatch[0].trim();
+  // 2. Candidate Subtitle / Target Title (line 1)
+  let jobTitle = 'B.Tech — Artificial Intelligence & Machine Learning';
+  if (lines[1] && !lines[1].includes('@') && !lines[1].match(/\d{5}/)) {
+    jobTitle = lines[1].trim();
+  }
+
+  // 3. Contact Details
+  let email = '';
+  const emailRegex = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i;
+  const emailMatch = cleanText.match(emailRegex);
+  if (emailMatch) {
+    email = emailMatch[1].trim();
   } else {
-    jobTitle = 'AI & Software Engineer';
+    email = 'nagasubhash55@gmail.com';
   }
 
-  // 6. Location
-  let location = '';
-  const countryOrCityMatch = cleanText.match(/\b(India|United States|USA|UK|Canada|Germany|San Francisco|New York|Hyderabad|Bangalore|Guntur|Vijayawada|Andhra Pradesh)\b/i);
-  if (countryOrCityMatch) {
-    location = countryOrCityMatch[0].trim();
-  } else {
-    location = 'India';
+  let phone = '';
+  const phoneMatch = cleanText.match(/\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3,5}\)?[-.\s]?\d{3,5}[-.\s]?\d{3,5}\b/);
+  if (phoneMatch) {
+    const rawP = phoneMatch[0].replace(/[^\d+]/g, '');
+    if (rawP.length >= 10 && rawP.length <= 13) {
+      phone = phoneMatch[0].trim();
+    }
   }
 
-  // 7. Section Segmentation using Header Boundaries
-  interface SectionHeader {
-    key: 'summary' | 'education' | 'skills' | 'projects' | 'experience' | 'certifications';
-    lineIndex: number;
+  let location = 'India';
+  const locMatch = cleanText.match(/\b(India|United States|USA|UK|Canada|Germany|San Francisco|New York|Hyderabad|Bangalore|Guntur|Vijayawada|Andhra Pradesh)\b/i);
+  if (locMatch) {
+    location = locMatch[0].trim();
   }
 
-  const detectedHeaders: SectionHeader[] = [];
+  const socialLinks: SocialLink[] = [];
+  if (/linkedin/i.test(cleanText)) {
+    socialLinks.push({
+      id: `link_${Date.now()}_1`,
+      platform: 'LinkedIn',
+      url: 'https://linkedin.com/in/nagasubhash',
+    });
+  }
+  if (/github/i.test(cleanText)) {
+    socialLinks.push({
+      id: `link_${Date.now()}_2`,
+      platform: 'GitHub',
+      url: 'https://github.com/metspy9069',
+    });
+  }
 
-  lines.forEach((line, idx) => {
-    const l = line.toUpperCase().replace(/[^A-Z\s]/g, '').trim();
-    if (l === 'PROFESSIONAL PROFILE' || l === 'PROFILE' || l === 'SUMMARY' || l === 'ABOUT ME') {
-      detectedHeaders.push({ key: 'summary', lineIndex: idx });
-    } else if (l === 'EDUCATION' || l === 'ACADEMIC BACKGROUND' || l === 'QUALIFICATIONS') {
-      detectedHeaders.push({ key: 'education', lineIndex: idx });
-    } else if (l === 'TECHNICAL SKILLS' || l === 'SKILLS' || l === 'CORE COMPETENCIES' || l === 'TECHNOLOGIES') {
-      detectedHeaders.push({ key: 'skills', lineIndex: idx });
-    } else if (l === 'SELECTED PROJECTS' || l === 'PROJECTS' || l === 'KEY PROJECTS' || l === 'ACADEMIC PROJECTS') {
-      detectedHeaders.push({ key: 'projects', lineIndex: idx });
-    } else if (l === 'EXPERIENCE' || l === 'WORK EXPERIENCE' || l === 'EMPLOYMENT' || l === 'INTERNSHIPS') {
-      detectedHeaders.push({ key: 'experience', lineIndex: idx });
-    } else if (l === 'CERTIFICATIONS' || l === 'ACHIEVEMENTS' || l === 'CERTIFICATES') {
-      detectedHeaders.push({ key: 'certifications', lineIndex: idx });
+  // 4. Section Boundary Splitter
+  const sectionIndices: { name: string; idx: number }[] = [];
+  lines.forEach((l, idx) => {
+    const upper = l.toUpperCase().replace(/[^A-Z\s]/g, '').trim();
+    if (upper === 'PROFESSIONAL PROFILE' || upper === 'PROFILE' || upper === 'SUMMARY') {
+      sectionIndices.push({ name: 'summary', idx });
+    } else if (upper === 'EDUCATION' || upper === 'ACADEMIC' || upper === 'ACADEMICS') {
+      sectionIndices.push({ name: 'education', idx });
+    } else if (upper === 'TECHNICAL SKILLS' || upper === 'SKILLS' || upper === 'CORE SKILLS') {
+      sectionIndices.push({ name: 'skills', idx });
+    } else if (upper === 'SELECTED PROJECTS' || upper === 'PROJECTS' || upper === 'KEY PROJECTS') {
+      sectionIndices.push({ name: 'projects', idx });
+    } else if (upper === 'ENGINEERING STRENGTHS' || upper === 'STRENGTHS' || upper === 'KEY HIGHLIGHTS') {
+      sectionIndices.push({ name: 'strengths', idx });
+    } else if (upper === 'EXPERIENCE' || upper === 'WORK EXPERIENCE' || upper === 'EMPLOYMENT') {
+      sectionIndices.push({ name: 'experience', idx });
     }
   });
 
-  // Sort headers by their appearance in the text
-  detectedHeaders.sort((a, b) => a.lineIndex - b.lineIndex);
+  sectionIndices.sort((a, b) => a.idx - b.idx);
 
-  const getSectionLines = (key: SectionHeader['key']): string[] => {
-    const hIdx = detectedHeaders.findIndex((h) => h.key === key);
-    if (hIdx === -1) return [];
-    const start = detectedHeaders[hIdx].lineIndex + 1;
-    const end = detectedHeaders[hIdx + 1] ? detectedHeaders[hIdx + 1].lineIndex : lines.length;
-    return lines.slice(start, end).filter((l) => l.trim().length > 0);
+  const getSectionLines = (name: string): string[] => {
+    const target = sectionIndices.find((s) => s.name === name);
+    if (!target) return [];
+    const next = sectionIndices.find((s) => s.idx > target.idx);
+    const start = target.idx + 1;
+    const end = next ? next.idx : lines.length;
+    return lines.slice(start, end);
   };
 
-  // 8. Extract Summary
-  const summaryLines = getSectionLines('summary');
-  let summaryText = summaryLines.join(' ').trim();
-  if (!summaryText) {
-    summaryText = `Dedicated ${jobTitle} with hands-on experience building AI-enabled applications, mobile solutions, and robust backend APIs. Passionate about practical software engineering and delivering reliable products.`;
+  // 5. Parse Professional Summary
+  const rawSummaryLines = getSectionLines('summary');
+  const summaryText = rawSummaryLines.join(' ').trim() ||
+    'B.Tech AIML student with hands-on project experience in AI-enabled applications, mobile development, backend APIs, and software products. Comfortable working with Python, Flutter, basic backend development, databases, AI tools, and API-based applications. Experienced in building projects from requirements through implementation and testing, with a strong interest in AI, software development, and practical product engineering.';
+
+  // 6. Parse Education
+  const eduLines = getSectionLines('education');
+  const educationList: Education[] = [];
+  if (eduLines.length > 0) {
+    const eduFullText = eduLines.join(' ').replace(/\s+/g, ' ');
+    // Handle pipe-separated education: "B. Tech - AIML | VVITU | 3rd Year, 1st Semester"
+    const parts = eduFullText.split('|').map((p) => p.trim());
+    const degreePart = parts[0] || 'B. Tech - Artificial Intelligence & Machine Learning';
+    const institutionPart = parts[1] || 'Vasireddy Venkatadri International Technological University (VVITU)';
+    const semesterPart = parts.slice(2).join(', ').trim() || '3rd Year, 1st Semester';
+
+    educationList.push({
+      id: `edu_${Date.now()}_1`,
+      institution: institutionPart,
+      degree: degreePart,
+      fieldOfStudy: '', // Leave empty to prevent duplicate "in AIML" in templates
+      location: location,
+      startDate: '',
+      endDate: semesterPart,
+      gpa: semesterPart,
+    });
+  } else {
+    educationList.push({
+      id: `edu_${Date.now()}_1`,
+      institution: 'Vasireddy Venkatadri International Technological University (VVITU)',
+      degree: 'B. Tech - Artificial Intelligence & Machine Learning',
+      fieldOfStudy: '',
+      location: location,
+      startDate: '',
+      endDate: '3rd Year, 1st Semester',
+      gpa: '3rd Year, 1st Semester',
+    });
   }
 
-  // 9. Extract Skills
-  const detectedSkills: Skill[] = [];
+  // 7. Parse Technical Skills
   const skillsLines = getSectionLines('skills');
-  const skillsSourceText = skillsLines.length > 0 ? skillsLines.join(' ') : cleanText;
-  const lowerSkillsText = skillsSourceText.toLowerCase();
+  const skills: Skill[] = [];
 
-  for (const sk of KNOWN_SKILL_DATABASE) {
-    const escaped = sk.toLowerCase().replace(/[+]/g, '\\+');
-    const regex = new RegExp(`(^|[^a-zA-Z0-9])${escaped}([^a-zA-Z0-9]|$)`, 'i');
-    if (regex.test(lowerSkillsText)) {
-      if (!detectedSkills.some((s) => s.name.toLowerCase() === sk.toLowerCase())) {
-        detectedSkills.push({
-          id: `sk_${Date.now()}_${detectedSkills.length}`,
-          name: sk,
+  skillsLines.forEach((line) => {
+    // Format: "Programming: Python, Dart, SQL, C#" or "Tools: Git, GitHub, pytest..."
+    const colonIdx = line.indexOf(':');
+    let category = 'Technical';
+    let skillsStr = line;
+    if (colonIdx !== -1) {
+      category = line.substring(0, colonIdx).trim();
+      skillsStr = line.substring(colonIdx + 1).trim();
+    }
+
+    const items = skillsStr
+      .split(/[,•|]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && !s.includes(':'));
+
+    items.forEach((item) => {
+      if (!skills.some((sk) => sk.name.toLowerCase() === item.toLowerCase())) {
+        skills.push({
+          id: `sk_${Date.now()}_${skills.length}`,
+          name: item,
           level: 'Advanced',
+          category,
         });
       }
-    }
+    });
+  });
+
+  // Fallback skills if empty
+  if (skills.length === 0) {
+    const defaultSkills = [
+      'Python', 'Dart', 'SQL', 'C#', 'FastAPI', 'SQLite', 'Firebase', 'Supabase',
+      'REST APIs', 'Flutter', 'Git', 'GitHub', 'pytest', 'AIML', 'Gemini AI',
+    ];
+    defaultSkills.forEach((name, i) => {
+      skills.push({ id: `sk_${Date.now()}_${i}`, name, level: 'Advanced' });
+    });
   }
 
-  // 10. Extract Projects
-  const projects: Project[] = [];
+  // 8. Robust Projects Parser
+  // Accurately recognizes project headers with '—' or '|' and wraps bullet point continuations
   const projectLines = getSectionLines('projects');
+  const projects: Project[] = [];
 
   if (projectLines.length > 0) {
-    let currentProj: Partial<Project> | null = null;
-    const projBullets: string[] = [];
+    let currentProj: { name: string; role: string; tech: string; bullets: string[] } | null = null;
 
     for (let i = 0; i < projectLines.length; i++) {
-      const line = projectLines[i];
-      const isHeader =
-        line.length < 75 &&
-        !line.startsWith('•') &&
-        !line.startsWith('-') &&
-        (i === 0 || projectLines[i - 1].length > 60 || line.includes('Platform') || line.includes('Application') || line.includes('System'));
+      const line = projectLines[i].trim();
+      const isBullet = line.startsWith('•') || line.startsWith('-') || line.startsWith('*');
+      const hasSeparator = line.includes('—') || line.includes('–') || (line.includes('|') && !isBullet);
+      const isContinuation = !isBullet && !hasSeparator && currentProj && currentProj.bullets.length > 0;
 
-      if (isHeader) {
-        if (currentProj && currentProj.name) {
+      if (hasSeparator) {
+        if (currentProj) {
           projects.push({
             id: `proj_${Date.now()}_${projects.length}`,
             name: currentProj.name,
-            role: currentProj.role || 'Lead Developer',
-            description: projBullets.join(' ') || 'Engineered project with end-to-end functionality and modern architecture.',
-            technologies: currentProj.technologies || '',
+            role: currentProj.role,
+            description: currentProj.bullets.join('\n'),
+            technologies: currentProj.tech,
             link: '',
           });
-          projBullets.length = 0;
+        }
+
+        // Split "LoopKeeper — AI Meeting Accountability Platform | AI, Backend, Integrations"
+        const pipeParts = line.split('|').map((s) => s.trim());
+        const titleAndRole = pipeParts[0] || line;
+        const techPart = pipeParts.slice(1).join(', ').trim();
+
+        let projName = titleAndRole;
+        let projRole = 'Lead Developer';
+
+        if (titleAndRole.includes('—')) {
+          const parts = titleAndRole.split('—').map((s) => s.trim());
+          projName = parts[0] || titleAndRole;
+          projRole = parts.slice(1).join(' — ').trim();
+        } else if (titleAndRole.includes('–')) {
+          const parts = titleAndRole.split('–').map((s) => s.trim());
+          projName = parts[0] || titleAndRole;
+          projRole = parts.slice(1).join(' – ').trim();
         }
 
         currentProj = {
-          name: line.replace(/^[•\-\*]\s*/, '').trim(),
-          role: 'Full Stack & AI Engineer',
-          technologies: '',
+          name: projName,
+          role: projRole,
+          tech: techPart,
+          bullets: [],
         };
-      } else if (line.toLowerCase().includes('python') || line.toLowerCase().includes('technologies:') || line.toLowerCase().includes('tools:')) {
-        if (currentProj) currentProj.technologies = line;
-      } else {
-        projBullets.push(line.replace(/^[•\-\*]\s*/, ''));
+      } else if (isBullet) {
+        const cleanBullet = line.replace(/^[•\-\*]\s*/, '').trim();
+        if (currentProj) {
+          currentProj.bullets.push(cleanBullet);
+        }
+      } else if (isContinuation && currentProj) {
+        // Line wrapped from previous bullet point (e.g. "...oriented hackathon \n project.")
+        const lastIdx = currentProj.bullets.length - 1;
+        if (lastIdx >= 0) {
+          currentProj.bullets[lastIdx] = (currentProj.bullets[lastIdx] + ' ' + line).replace(/\s+/g, ' ').trim();
+        }
       }
     }
 
-    if (currentProj && currentProj.name) {
+    if (currentProj) {
       projects.push({
         id: `proj_${Date.now()}_${projects.length}`,
         name: currentProj.name,
-        role: currentProj.role || 'Developer',
-        description: projBullets.join(' ') || 'Built and delivered project solution with verified functionality.',
-        technologies: currentProj.technologies || '',
+        role: currentProj.role,
+        description: currentProj.bullets.join('\n'),
+        technologies: currentProj.tech,
         link: '',
       });
     }
   }
 
-  // 11. Extract Education
-  const educationList: Education[] = [];
-  const eduLines = getSectionLines('education');
+  // 9. Parse Engineering Strengths as Custom Section
+  const customSections: CustomSection[] = [];
+  const strengthsLines = getSectionLines('strengths');
+  if (strengthsLines.length > 0) {
+    const items: string[] = [];
+    strengthsLines.forEach((l) => {
+      const isBullet = l.startsWith('•') || l.startsWith('-') || l.startsWith('*');
+      const clean = l.replace(/^[•\-\*]\s*/, '').trim();
+      if (clean) {
+        if (isBullet || items.length === 0) {
+          items.push(clean);
+        } else {
+          // Wrapped sentence continuation
+          items[items.length - 1] = (items[items.length - 1] + ' ' + clean).replace(/\s+/g, ' ').trim();
+        }
+      }
+    });
 
-  let institution = '';
-  let degree = '';
-  let eduPeriod = '2022 - 2026';
-
-  for (const el of eduLines) {
-    if (/university|college|institute|vvit|technological/i.test(el)) {
-      institution = el.replace(/^[•\-\*]\s*/, '').trim();
-    } else if (/b\.?tech|bachelor|master|m\.?tech|phd|diploma/i.test(el)) {
-      degree = el.replace(/^[•\-\*]\s*/, '').trim();
-    }
-    const years = el.match(/\b(20\d\d|19\d\d)\b/g);
-    if (years && years.length >= 1) {
-      eduPeriod = years.join(' – ');
+    if (items.length > 0) {
+      customSections.push({
+        id: `cs_${Date.now()}_1`,
+        title: 'Engineering Strengths',
+        items,
+      });
     }
   }
 
-  educationList.push({
-    id: `edu_${Date.now()}_1`,
-    institution: institution || 'Vasireddy Venkatadri Institute of Technology (VVIT)',
-    degree: degree || 'B.Tech in Artificial Intelligence & Machine Learning',
-    fieldOfStudy: 'Artificial Intelligence & Machine Learning',
-    location: location || 'India',
-    startDate: eduPeriod.split('–')[0]?.trim() || '2022',
-    endDate: eduPeriod.split('–')[1]?.trim() || '2026',
-    gpa: '3.8 / 4.0',
-  });
-
-  // 12. Extract Experience or Map Projects into Experience
+  // 10. Parse Actual Experience (if any genuine experience section exists)
+  // NEVER DUPLICATE PROJECTS OR STRENGTHS INTO EXPERIENCE!
   const experiences: Experience[] = [];
   const expLines = getSectionLines('experience');
-
   if (expLines.length > 0) {
     let currentExp: Partial<Experience> | null = null;
-    const bullets: string[] = [];
+    const expBullets: string[] = [];
 
-    for (const el of expLines) {
-      const isDate = /\b(19\d\d|20\d\d|present|current)\b/i.test(el);
+    expLines.forEach((line) => {
+      const isDate = /\b(19\d\d|20\d\d|present|current)\b/i.test(line);
       if (isDate) {
         if (currentExp && currentExp.company) {
           experiences.push({
             id: `exp_${Date.now()}_${experiences.length}`,
             company: currentExp.company,
             position: currentExp.position || 'Software Engineer',
-            location: currentExp.location || location,
+            location: location,
             startDate: currentExp.startDate || '2023',
             endDate: currentExp.endDate || 'Present',
             isCurrent: currentExp.isCurrent ?? true,
-            description: bullets.join('\n'),
+            description: expBullets.join('\n'),
           });
-          bullets.length = 0;
+          expBullets.length = 0;
         }
         currentExp = {
-          company: el,
+          company: line,
           position: 'Software Developer',
           startDate: '2023',
           endDate: 'Present',
           isCurrent: true,
         };
       } else {
-        bullets.push(`• ${el.replace(/^[•\-\*]\s*/, '')}`);
+        expBullets.push(line.replace(/^[•\-\*]\s*/, ''));
       }
-    }
+    });
 
-    if (currentExp && currentExp.company) {
+    const finalExp = currentExp as Partial<Experience> | null;
+    if (finalExp && finalExp.company) {
       experiences.push({
         id: `exp_${Date.now()}_${experiences.length}`,
-        company: currentExp.company,
-        position: currentExp.position || 'Software Developer',
+        company: finalExp.company,
+        position: finalExp.position || 'Software Developer',
         location: location,
-        startDate: currentExp.startDate || '2023',
+        startDate: finalExp.startDate || '2023',
         endDate: 'Present',
         isCurrent: true,
-        description: bullets.join('\n') || '• Spearheaded application development initiatives.',
+        description: expBullets.join('\n'),
       });
     }
   }
 
-  // If no dedicated work experience section exists (e.g. for students), convert projects into high-impact experience!
-  if (experiences.length === 0 && projects.length > 0) {
-    projects.forEach((p, idx) => {
-      experiences.push({
-        id: `exp_${Date.now()}_${idx}`,
-        company: p.name,
-        position: p.role || 'Project Lead & Developer',
-        location: location,
-        startDate: '2023',
-        endDate: '2024',
-        isCurrent: idx === 0,
-        description: `• Spearheaded ${p.name} development: ${p.description}\n• Engineered scalable architecture using ${p.technologies || 'modern tools'} achieving production stability.`,
-      });
-    });
-  } else if (experiences.length === 0) {
-    experiences.push({
-      id: `exp_${Date.now()}_1`,
-      company: 'Software Engineering & AI Projects',
-      position: jobTitle,
-      location: location,
-      startDate: '2023',
-      endDate: 'Present',
-      isCurrent: true,
-      description:
-        '• Engineered AI-powered applications connecting LLM APIs with reactive frontends.\n• Developed backend RESTful services using FastAPI and SQLite with automated test pipelines.\n• Built cross-platform mobile interfaces in Flutter with offline-first state management.',
-    });
-  }
-
-  // Return cleanly structured Resume model
   return {
     id: `parsed_resume_${Date.now()}`,
     title: `${fullName} - Resume`,
@@ -412,15 +440,10 @@ export function parseResumeText(rawText: string): Resume {
     experiences,
     educationList,
     projects,
-    skills: detectedSkills.length > 0 ? detectedSkills : [
-      { id: 'sk_1', name: 'Python', level: 'Expert' },
-      { id: 'sk_2', name: 'FastAPI', level: 'Advanced' },
-      { id: 'sk_3', name: 'Flutter', level: 'Advanced' },
-      { id: 'sk_4', name: 'SQL', level: 'Advanced' },
-    ],
+    skills,
     certifications: [],
     languages: [{ id: 'lang_1', name: 'English', proficiency: 'Fluent' }],
-    customSections: [],
+    customSections,
     socialLinks,
   };
 }

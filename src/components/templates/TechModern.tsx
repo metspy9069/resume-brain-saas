@@ -93,11 +93,11 @@ export const TechModern: React.FC<TemplateProps> = ({ resume }) => {
       {projects.length > 0 && (
         <section className="mb-5">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b-2 border-slate-200 pb-1 mb-3">
-            Featured Projects & Open Source
+            Featured Projects & Systems Implementations
           </h2>
           <div className="space-y-3">
             {projects.map((proj) => (
-              <div key={proj.id} className="border border-slate-100 rounded p-2.5 bg-white break-inside-avoid shadow-sm">
+              <div key={proj.id} className="border border-slate-100 rounded p-3 bg-white break-inside-avoid shadow-sm">
                 <div className="flex justify-between items-baseline mb-1">
                   <h3 className="font-bold text-slate-900 text-xs">
                     {proj.name} {proj.role && <span className="text-slate-500 font-normal">({proj.role})</span>}
@@ -109,9 +109,16 @@ export const TechModern: React.FC<TemplateProps> = ({ resume }) => {
                   )}
                 </div>
                 {proj.technologies && (
-                  <p className="text-[11px] font-mono text-slate-600 mb-1">{proj.technologies}</p>
+                  <p className="text-[11px] font-mono text-slate-600 mb-1.5">{proj.technologies}</p>
                 )}
-                <p className="text-xs text-slate-700">{proj.description}</p>
+                <div className="text-xs text-slate-700 space-y-1">
+                  {proj.description.split('\n').filter(Boolean).map((bullet, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <span className="text-emerald-600 leading-none mt-1 font-bold">›</span>
+                      <span>{bullet.replace(/^[•\-\*›]\s*/, '')}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
@@ -119,17 +126,25 @@ export const TechModern: React.FC<TemplateProps> = ({ resume }) => {
       )}
 
       {/* Education & Certs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
         {educationList.length > 0 && (
           <section>
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b-2 border-slate-200 pb-1 mb-2">
               Education
             </h2>
             {educationList.map((edu) => (
-              <div key={edu.id} className="text-xs">
-                <p className="font-bold text-slate-900">{edu.degree}</p>
-                <p className="text-slate-600">{edu.institution} • {edu.fieldOfStudy}</p>
-                <p className="text-[11px] font-mono text-slate-500">{edu.startDate} – {edu.endDate} {edu.gpa && `| GPA: ${edu.gpa}`}</p>
+              <div key={edu.id} className="text-xs space-y-0.5">
+                <p className="font-bold text-slate-900">
+                  {edu.degree}
+                  {edu.fieldOfStudy && !edu.degree.toLowerCase().includes(edu.fieldOfStudy.toLowerCase()) ? ` in ${edu.fieldOfStudy}` : ''}
+                </p>
+                <p className="text-slate-600">
+                  {edu.institution}
+                  {edu.location ? ` • ${edu.location}` : ''}
+                </p>
+                <p className="text-[11px] font-mono text-slate-500">
+                  {edu.startDate && edu.endDate ? `${edu.startDate} – ${edu.endDate}` : edu.endDate || edu.startDate}
+                </p>
               </div>
             ))}
           </section>
@@ -150,6 +165,23 @@ export const TechModern: React.FC<TemplateProps> = ({ resume }) => {
           </section>
         )}
       </div>
+
+      {/* Custom Sections (e.g. Engineering Strengths) */}
+      {customSections && customSections.length > 0 && customSections.map((sec) => (
+        <section key={sec.id} className="mb-4">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b-2 border-slate-200 pb-1 mb-2">
+            {sec.title}
+          </h2>
+          <div className="text-xs text-slate-700 space-y-1">
+            {sec.items.map((item, i) => (
+              <div key={i} className="flex items-start gap-1.5">
+                <span className="text-emerald-600 leading-none mt-1 font-bold">›</span>
+                <span>{item.replace(/^[•\-\*›]\s*/, '')}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 };

@@ -77,17 +77,24 @@ export const CreativeProfessional: React.FC<TemplateProps> = ({ resume }) => {
           <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-900 border-b border-indigo-100 pb-1 mb-3">
             Selected Highlights & Case Studies
           </h2>
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {projects.map((proj) => (
               <div key={proj.id} className="break-inside-avoid">
-                <div className="flex justify-between items-baseline">
+                <div className="flex justify-between items-baseline mb-0.5">
                   <h3 className="font-bold text-slate-900 text-xs">
                     {proj.name} {proj.role && <span className="font-normal text-slate-500">— {proj.role}</span>}
                   </h3>
                   {proj.link && <a href={proj.link} target="_blank" rel="noreferrer" className="text-xs text-indigo-600 underline">View ↗</a>}
                 </div>
-                <p className="text-xs text-slate-700">{proj.description}</p>
-                {proj.technologies && <p className="text-[11px] text-indigo-700 font-medium mt-0.5">Tools: {proj.technologies}</p>}
+                {proj.technologies && <p className="text-[11px] text-indigo-700 font-medium mb-1">Tools: {proj.technologies}</p>}
+                <div className="text-slate-700 text-xs space-y-1">
+                  {proj.description.split('\n').filter(Boolean).map((bullet, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <span className="text-indigo-500">•</span>
+                      <span>{bullet.replace(/^[•\-\*]\s*/, '')}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
@@ -95,7 +102,7 @@ export const CreativeProfessional: React.FC<TemplateProps> = ({ resume }) => {
       )}
 
       {/* Skills & Education */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
         {skills.length > 0 && (
           <section>
             <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-900 border-b border-indigo-100 pb-1 mb-2">
@@ -117,15 +124,40 @@ export const CreativeProfessional: React.FC<TemplateProps> = ({ resume }) => {
               Education
             </h2>
             {educationList.map((edu) => (
-              <div key={edu.id} className="text-xs">
-                <p className="font-bold text-slate-900">{edu.degree}</p>
-                <p className="text-slate-600">{edu.institution} • {edu.fieldOfStudy}</p>
-                <p className="text-[11px] text-slate-500">{edu.startDate} – {edu.endDate}</p>
+              <div key={edu.id} className="text-xs space-y-0.5">
+                <p className="font-bold text-slate-900">
+                  {edu.degree}
+                  {edu.fieldOfStudy && !edu.degree.toLowerCase().includes(edu.fieldOfStudy.toLowerCase()) ? ` in ${edu.fieldOfStudy}` : ''}
+                </p>
+                <p className="text-slate-600">
+                  {edu.institution}
+                  {edu.location ? ` • ${edu.location}` : ''}
+                </p>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  {edu.startDate && edu.endDate ? `${edu.startDate} – ${edu.endDate}` : edu.endDate || edu.startDate}
+                </p>
               </div>
             ))}
           </section>
         )}
       </div>
+
+      {/* Custom Sections (e.g. Engineering Strengths) */}
+      {customSections && customSections.length > 0 && customSections.map((sec) => (
+        <section key={sec.id} className="mb-4">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-900 border-b border-indigo-100 pb-1 mb-2">
+            {sec.title}
+          </h2>
+          <div className="text-slate-700 text-xs space-y-1">
+            {sec.items.map((item, i) => (
+              <div key={i} className="flex items-start gap-1.5">
+                <span className="text-indigo-500">•</span>
+                <span>{item.replace(/^[•\-\*]\s*/, '')}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 };

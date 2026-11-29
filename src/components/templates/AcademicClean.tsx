@@ -42,11 +42,23 @@ export const AcademicClean: React.FC<TemplateProps> = ({ resume }) => {
             {educationList.map((edu) => (
               <div key={edu.id} className="flex justify-between items-baseline break-inside-avoid">
                 <div>
-                  <h3 className="font-bold text-slate-950 text-xs">{edu.degree}</h3>
-                  <p className="text-xs text-slate-800 italic">{edu.institution} {edu.location && `, ${edu.location}`}</p>
-                  <p className="text-xs text-slate-600">{edu.fieldOfStudy} {edu.gpa && `• GPA: ${edu.gpa}`}</p>
+                  <h3 className="font-bold text-slate-950 text-xs">
+                    {edu.degree}
+                    {edu.fieldOfStudy && !edu.degree.toLowerCase().includes(edu.fieldOfStudy.toLowerCase()) ? ` in ${edu.fieldOfStudy}` : ''}
+                  </h3>
+                  <p className="text-xs text-slate-800 italic">
+                    {edu.institution}
+                    {edu.location ? `, ${edu.location}` : ''}
+                  </p>
+                  {edu.gpa && (
+                    <p className="text-xs text-slate-600">
+                      {edu.gpa.toLowerCase().includes('year') || edu.gpa.toLowerCase().includes('sem') ? edu.gpa : `GPA: ${edu.gpa}`}
+                    </p>
+                  )}
                 </div>
-                <span className="text-xs font-sans text-slate-600 whitespace-nowrap">{edu.startDate} – {edu.endDate}</span>
+                <span className="text-xs font-sans text-slate-600 whitespace-nowrap">
+                  {edu.startDate && edu.endDate ? `${edu.startDate} – ${edu.endDate}` : edu.endDate || edu.startDate}
+                </span>
               </div>
             ))}
           </div>
@@ -85,14 +97,24 @@ export const AcademicClean: React.FC<TemplateProps> = ({ resume }) => {
       {projects.length > 0 && (
         <section className="mb-5">
           <h2 className="text-xs font-sans font-bold uppercase tracking-widest text-slate-900 border-b border-slate-300 pb-1 mb-2.5">
-            Publications & Research Projects
+            Key Projects & Systems
           </h2>
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {projects.map((proj) => (
               <div key={proj.id} className="break-inside-avoid text-xs text-slate-800">
-                <p className="font-bold text-slate-950">{proj.name} {proj.role && <span className="font-normal italic">({proj.role})</span>}</p>
-                <p className="text-slate-700">{proj.description}</p>
-                {proj.technologies && <p className="text-[11px] font-sans text-slate-500 mt-0.5">Methodologies: {proj.technologies}</p>}
+                <div className="flex justify-between items-baseline mb-0.5">
+                  <p className="font-bold text-slate-950">{proj.name} {proj.role && <span className="font-normal italic">({proj.role})</span>}</p>
+                  {proj.link && <a href={proj.link} target="_blank" rel="noreferrer" className="text-slate-600 underline">View ↗</a>}
+                </div>
+                {proj.technologies && <p className="text-[11px] font-sans text-slate-500 mb-1">Technologies: {proj.technologies}</p>}
+                <div className="text-slate-700 space-y-1">
+                  {proj.description.split('\n').filter(Boolean).map((bullet, idx) => (
+                    <div key={idx} className="flex items-start gap-2">
+                      <span className="font-sans text-slate-400">•</span>
+                      <span>{bullet.replace(/^[•\-\*]\s*/, '')}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
@@ -100,7 +122,7 @@ export const AcademicClean: React.FC<TemplateProps> = ({ resume }) => {
       )}
 
       {/* Honors, Certifications, Languages */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-4 mb-5">
         {skills.length > 0 && (
           <section>
             <h2 className="text-xs font-sans font-bold uppercase tracking-widest text-slate-900 border-b border-slate-300 pb-1 mb-2">
@@ -127,6 +149,23 @@ export const AcademicClean: React.FC<TemplateProps> = ({ resume }) => {
           </section>
         )}
       </div>
+
+      {/* Custom Sections (e.g. Engineering Strengths) */}
+      {customSections && customSections.length > 0 && customSections.map((sec) => (
+        <section key={sec.id} className="mb-4">
+          <h2 className="text-xs font-sans font-bold uppercase tracking-widest text-slate-900 border-b border-slate-300 pb-1 mb-2">
+            {sec.title}
+          </h2>
+          <div className="text-xs text-slate-700 space-y-1">
+            {sec.items.map((item, i) => (
+              <div key={i} className="flex items-start gap-2">
+                <span className="font-sans text-slate-400">•</span>
+                <span>{item.replace(/^[•\-\*]\s*/, '')}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 };

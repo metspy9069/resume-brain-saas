@@ -128,7 +128,14 @@ export const ModernClassic: React.FC<TemplateProps> = ({ resume }) => {
                 {proj.technologies && (
                   <p className="text-[11px] font-mono text-indigo-700 mb-1">{proj.technologies}</p>
                 )}
-                <p className="text-xs text-slate-700">{proj.description}</p>
+                <div className="text-slate-700 text-xs space-y-1">
+                  {proj.description.split('\n').filter(Boolean).map((bullet, idx) => (
+                    <div key={idx} className="flex items-start gap-1.5">
+                      <span className="text-indigo-600 leading-none mt-1">•</span>
+                      <span>{bullet.replace(/^[•\-\*]\s*/, '')}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
@@ -145,12 +152,26 @@ export const ModernClassic: React.FC<TemplateProps> = ({ resume }) => {
             {educationList.map((edu) => (
               <div key={edu.id} className="flex justify-between items-baseline break-inside-avoid">
                 <div>
-                  <h3 className="font-bold text-slate-900 text-xs">{edu.degree} {edu.fieldOfStudy && `in ${edu.fieldOfStudy}`}</h3>
-                  <p className="text-xs text-slate-600">{edu.institution} {edu.location && `• ${edu.location}`}</p>
-                  {edu.gpa && <p className="text-[11px] text-slate-500">GPA: {edu.gpa}</p>}
+                  <h3 className="font-bold text-slate-900 text-xs">
+                    {edu.degree}
+                    {edu.fieldOfStudy && !edu.degree.toLowerCase().includes(edu.fieldOfStudy.toLowerCase())
+                      ? ` in ${edu.fieldOfStudy}`
+                      : ''}
+                  </h3>
+                  <p className="text-xs text-slate-600">
+                    {edu.institution}
+                    {edu.location ? ` • ${edu.location}` : ''}
+                  </p>
+                  {edu.gpa && (
+                    <p className="text-[11px] text-slate-500">
+                      {edu.gpa.toLowerCase().includes('year') || edu.gpa.toLowerCase().includes('sem')
+                        ? edu.gpa
+                        : `GPA: ${edu.gpa}`}
+                    </p>
+                  )}
                 </div>
                 <span className="text-xs text-slate-500 font-medium whitespace-nowrap">
-                  {edu.startDate} – {edu.endDate}
+                  {edu.startDate && edu.endDate ? `${edu.startDate} – ${edu.endDate}` : edu.endDate || edu.startDate}
                 </span>
               </div>
             ))}
