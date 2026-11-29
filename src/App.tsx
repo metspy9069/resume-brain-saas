@@ -3,6 +3,7 @@ import { Resume, TemplateId, AtsRecommendation } from './core/types/resume';
 import { loadSavedResume, saveResume, resetToSampleResume } from './core/services/storageService';
 import { calculateAtsScore } from './core/engines/atsEngine';
 import { extractTextFromPdf, parseResumeText } from './core/engines/resumeParserEngine';
+import { parseResumeWithAI } from './core/services/aiService';
 import { LandingScreen } from './components/home/LandingScreen';
 import { ScanningScreen } from './components/scanner/ScanningScreen';
 import { Header } from './components/layout/Header';
@@ -46,7 +47,7 @@ export function App() {
         rawText = await file.text();
       }
 
-      const parsed = parseResumeText(rawText);
+      const parsed = await parseResumeWithAI(rawText);
       setPendingParsedResume(parsed);
     } catch (err) {
       console.error('Failed to parse uploaded resume file:', err);
