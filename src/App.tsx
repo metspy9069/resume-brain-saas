@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Resume, TemplateId, AtsRecommendation } from './core/types/resume';
-import { loadSavedResume, saveResume } from './core/services/storageService';
+import { loadSavedResume, saveResume, resetToSampleResume } from './core/services/storageService';
 import { calculateAtsScore } from './core/engines/atsEngine';
+import { extractTextFromPdf, parseResumeText } from './core/engines/resumeParserEngine';
+import { LandingScreen } from './components/home/LandingScreen';
+import { ScanningScreen } from './components/scanner/ScanningScreen';
 import { Header } from './components/layout/Header';
 import { EditorPane } from './components/editor/EditorPane';
 import { PreviewPane } from './components/layout/PreviewPane';
@@ -10,12 +13,15 @@ import { JobMatcherModal } from './components/ats/JobMatcherModal';
 import { Edit3, Eye } from 'lucide-react';
 
 export function App() {
+  const [currentScreen, setCurrentScreen] = useState<'landing' | 'scanning' | 'workspace'>('landing');
   const [resume, setResume] = useState<Resume>(loadSavedResume);
   const [isRadarOpen, setIsRadarOpen] = useState(false);
   const [isJobMatcherOpen, setIsJobMatcherOpen] = useState(false);
   const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('editor');
+  const [scanningFileName, setScanningFileName] = useState('resume_document.pdf');
+  const [pendingParsedResume, setPendingParsedResume] = useState<Resume | null>(null);
 
-  // Auto-save changes to localStorage
+  // Auto-save active resume to localStorage
   useEffect(() => {
     saveResume(resume);
   }, [resume]);
@@ -27,9 +33,75 @@ export function App() {
     setResume((prev) => ({ ...prev, templateId }));
   };
 
+  // Upload & Scan Resume Flow
+  const handleUploadResumeFile = async (file: File) => {
+    setScanningFileName(file.name);
+    setCurrentScreen('scanning');
+
+    try {
+      let rawText = '';
+      if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+        rawText = await extractTextFromPdf(file);
+      } else {
+        rawText = await file.text();
+      }
+
+      const parsed = parseResumeText(rawText);
+      setPendingParsedResume(parsed);
+    } catch (err) {
+      console.error('Failed to parse uploaded resume file:', err);
+      // Fallback: load structured default with file name
+      const fallback = resetToSampleResume();
+      fallback.title = `${file.name.replace(/\.[^/.]+$/, '')} (Parsed)`;
+      setPendingParsedResume(fallback);
+    }
+  };
+
+  const handleScanAnimationFinished = () => {
+    if (pendingParsedResume) {
+      setResume(pendingParsedResume);
+      setPendingParsedResume(null);
+    }
+    setCurrentScreen('workspace');
+  };
+
+  const handleStartBlank = () => {
+    const blank: Resume = {
+      id: `resume_${Date.now()}`,
+      title: 'My Resume',
+      templateId: 'modern_classic',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      personalInfo: {
+        fullName: '',
+        jobTitle: '',
+        email: '',
+        phone: '',
+        location: '',
+        website: '',
+      },
+      summary: { summaryText: '' },
+      experiences: [],
+      educationList: [],
+      projects: [],
+      skills: [],
+      certifications: [],
+      languages: [{ id: 'lang_1', name: 'English', proficiency: 'Fluent' }],
+      customSections: [],
+      socialLinks: [],
+    };
+    setResume(blank);
+    setCurrentScreen('workspace');
+  };
+
+  const handleStartSample = () => {
+    const sample = resetToSampleResume();
+    setResume(sample);
+    setCurrentScreen('workspace');
+  };
+
   const handleApplyFix = (rec: AtsRecommendation) => {
     if (rec.id === 'rec-weak-words') {
-      // Auto-replace weak phrasing in experience bullets
       const updatedExperiences = resume.experiences.map((exp) => {
         let desc = exp.description;
         desc = desc.replace(/\bworked on\b/gi, 'engineered');
@@ -42,6 +114,29 @@ export function App() {
     }
   };
 
+  // Screen 1: High-Converting SaaS Landing Page
+  if (currentScreen === 'landing') {
+    return (
+      <LandingScreen
+        onStartBlank={handleStartBlank}
+        onStartSample={handleStartSample}
+        onUploadFile={handleUploadResumeFile}
+        onOpenWorkspace={() => setCurrentScreen('workspace')}
+      />
+    );
+  }
+
+  // Screen 2: High-Tech Document Scanner Loading Screen
+  if (currentScreen === 'scanning') {
+    return (
+      <ScanningScreen
+        fileName={scanningFileName}
+        onScanFinished={handleScanAnimationFinished}
+      />
+    );
+  }
+
+  // Screen 3: The Full Dual-Pane Interactive Workspace
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-slate-950 font-sans">
       {/* Top Application Header */}
@@ -51,6 +146,8 @@ export function App() {
         onOpenRadar={() => setIsRadarOpen(true)}
         onOpenJobMatcher={() => setIsJobMatcherOpen(true)}
         onUpdateResume={setResume}
+        onGoHome={() => setCurrentScreen('landing')}
+        onUploadFile={handleUploadResumeFile}
       />
 
       {/* Mobile Tab Switcher */}

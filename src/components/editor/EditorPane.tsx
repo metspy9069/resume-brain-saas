@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Resume, Experience, Education, Project, Skill, Certification, Language } from '../../core/types/resume';
 import { improveWithAI } from '../../core/services/aiService';
+import { AiBulletModal } from './AiBulletModal';
 import {
   User,
   Briefcase,
@@ -8,12 +9,9 @@ import {
   Wrench,
   FolderGit2,
   Award,
-  Languages,
   Sparkles,
   Plus,
   Trash2,
-  ChevronDown,
-  ChevronUp,
 } from 'lucide-react';
 
 interface EditorPaneProps {
@@ -25,6 +23,39 @@ export const EditorPane: React.FC<EditorPaneProps> = ({ resume, onChange }) => {
   const [activeTab, setActiveTab] = useState<'info' | 'summary' | 'exp' | 'edu' | 'skills' | 'proj' | 'certs'>('info');
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [newSkillText, setNewSkillText] = useState('');
+  const [bulletModal, setBulletModal] = useState<{
+    isOpen: boolean;
+    expIndex: number;
+    originalText: string;
+    context: string;
+  }>({
+    isOpen: false,
+    expIndex: 0,
+    originalText: '',
+    context: '',
+  });
+
+  const openBulletModal = (idx: number) => {
+    const exp = resume.experiences[idx];
+    if (!exp || !exp.description.trim()) return;
+    setBulletModal({
+      isOpen: true,
+      expIndex: idx,
+      originalText: exp.description,
+      context: `${exp.position} at ${exp.company}`,
+    });
+  };
+
+  const handleApplyBulletImprovement = (newText: string) => {
+    const updated = [...resume.experiences];
+    if (updated[bulletModal.expIndex]) {
+      updated[bulletModal.expIndex] = {
+        ...updated[bulletModal.expIndex],
+        description: newText,
+      };
+      onChange({ ...resume, experiences: updated });
+    }
+  };
 
   const updatePersonalInfo = (field: keyof typeof resume.personalInfo, value: string) => {
     onChange({
@@ -464,8 +495,8 @@ export const EditorPane: React.FC<EditorPaneProps> = ({ resume, onChange }) => {
                         Bullet Points (One per line)
                       </label>
                       <button
-                        onClick={() => handleAiPolishBullet(idx)}
-                        disabled={isAiLoading || !exp.description.trim()}
+                        onClick={() => openBulletModal(idx)}
+                        disabled={!exp.description.trim()}
                         className="text-[11px] text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition"
                       >
                         <Sparkles className="w-3 h-3" /> Enhance with Power Verbs
@@ -769,6 +800,14 @@ export const EditorPane: React.FC<EditorPaneProps> = ({ resume, onChange }) => {
           </div>
         )}
       </div>
+
+      <AiBulletModal
+        isOpen={bulletModal.isOpen}
+        onClose={() => setBulletModal((prev) => ({ ...prev, isOpen: false }))}
+        originalText={bulletModal.originalText}
+        context={bulletModal.context}
+        onApply={handleApplyBulletImprovement}
+      />
     </div>
   );
 };

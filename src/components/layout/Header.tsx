@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { AtsResult, Resume } from '../../core/types/resume';
 import { exportResumeToPdf } from '../../core/services/pdfService';
 import { exportResumeToJson, resetToSampleResume } from '../../core/services/storageService';
+import { Logo } from '../common/Logo';
 import {
   Download,
   Target,
@@ -10,6 +11,8 @@ import {
   FileJson,
   Upload,
   MoreVertical,
+  Home,
+  UploadCloud,
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -18,6 +21,8 @@ interface HeaderProps {
   onOpenRadar: () => void;
   onOpenJobMatcher: () => void;
   onUpdateResume: (resume: Resume) => void;
+  onGoHome: () => void;
+  onUploadFile: (file: File) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -26,9 +31,12 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenRadar,
   onOpenJobMatcher,
   onUpdateResume,
+  onGoHome,
+  onUploadFile,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const jsonInputRef = useRef<HTMLInputElement>(null);
+  const scanInputRef = useRef<HTMLInputElement>(null);
 
   const handleExportPdf = () => {
     exportResumeToPdf(resume.personalInfo.fullName || 'Resume');
@@ -49,12 +57,19 @@ export const Header: React.FC<HeaderProps> = ({
         if (parsed && parsed.personalInfo) {
           onUpdateResume(parsed);
         }
-      } catch (err) {
+      } catch {
         alert('Invalid JSON file format.');
       }
     };
     reader.readAsText(file);
     setShowMenu(false);
+  };
+
+  const handleScanFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      onUploadFile(file);
+    }
   };
 
   const handleResetSample = () => {
@@ -74,31 +89,31 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="h-14 px-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between z-30 shrink-0 print:hidden">
-      {/* Brand Logo & Title */}
+    <header className="h-14 px-3 sm:px-6 bg-slate-950 border-b border-slate-800 flex items-center justify-between z-30 shrink-0 print:hidden">
+      {/* Brand Logo & Home Navigation */}
       <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/20">
-          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M12 2a7 7 0 0 0-7 7c0 2.5 1.2 4.7 3 6v2a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-2c1.8-1.3 3-3.5 3-6a7 7 0 0 0-7-7z" />
-            <path d="M9 18h6" />
-            <path d="M10 22h4" />
-          </svg>
-        </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-extrabold text-sm tracking-tight text-white">Resume Brain</span>
-            <span className="text-[9px] uppercase tracking-wider font-bold px-1.5 py-0.2 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-              VALIXIS CORE
-            </span>
-          </div>
-          <p className="text-[10px] text-slate-500 hidden sm:block">
-            AI Resume Intelligence & Recruiter Radar
-          </p>
-        </div>
+        <Logo size="sm" onClick={onGoHome} className="cursor-pointer" />
+        <button
+          onClick={onGoHome}
+          className="hidden md:flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent hover:border-slate-800 transition"
+        >
+          <Home className="w-3.5 h-3.5" />
+          <span>Home</span>
+        </button>
       </div>
 
       {/* Action Center */}
       <div className="flex items-center gap-2 sm:gap-3">
+        {/* Upload & Scan New Resume CTA */}
+        <button
+          onClick={() => scanInputRef.current?.click()}
+          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 border border-slate-800 hover:border-indigo-500/40 transition"
+          title="Upload an existing PDF/TXT resume to scan & auto-fill"
+        >
+          <UploadCloud className="w-3.5 h-3.5 text-cyan-400" />
+          <span>Scan Resume</span>
+        </button>
+
         {/* ATS Score Live Gauge Button */}
         <button
           onClick={onOpenRadar}
@@ -140,13 +155,22 @@ export const Header: React.FC<HeaderProps> = ({
           {showMenu && (
             <div className="absolute top-full right-0 mt-2 w-48 p-1.5 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl z-40 space-y-1 animate-in fade-in">
               <button
+                onClick={() => {
+                  scanInputRef.current?.click();
+                  setShowMenu(false);
+                }}
+                className="w-full text-left px-3 py-2 rounded-lg text-xs text-cyan-300 hover:bg-slate-800 transition flex items-center gap-2"
+              >
+                <UploadCloud className="w-4 h-4 text-cyan-400" /> Scan PDF Resume
+              </button>
+              <button
                 onClick={handleExportJson}
                 className="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition flex items-center gap-2"
               >
                 <FileJson className="w-4 h-4 text-indigo-400" /> Export JSON Backup
               </button>
               <button
-                onClick={() => fileInputRef.current?.click()}
+                onClick={() => jsonInputRef.current?.click()}
                 className="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition flex items-center gap-2"
               >
                 <Upload className="w-4 h-4 text-emerald-400" /> Import JSON Backup
@@ -162,12 +186,19 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* Hidden File Input for Import */}
+        {/* Hidden Inputs */}
         <input
-          ref={fileInputRef}
+          ref={jsonInputRef}
           type="file"
           accept=".json"
           onChange={handleImportJson}
+          className="hidden"
+        />
+        <input
+          ref={scanInputRef}
+          type="file"
+          accept=".pdf,.txt,.doc,.docx"
+          onChange={handleScanFileChange}
           className="hidden"
         />
       </div>
