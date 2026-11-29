@@ -1,0 +1,128 @@
+import React from 'react';
+import { Resume } from '../../core/types/resume';
+
+interface TemplateProps {
+  resume: Resume;
+}
+
+export const AcademicCv: React.FC<TemplateProps> = ({ resume }) => {
+  const { personalInfo, summary, experiences, educationList, projects, skills, certifications, languages, customSections, socialLinks } = resume;
+
+  return (
+    <div className="resume-sheet bg-white text-slate-900 font-serif p-8 sm:p-12 shadow-2xl rounded-sm max-w-[210mm] min-h-[297mm] mx-auto text-[12.5px] leading-relaxed print:p-0 print:shadow-none print:max-w-none print:w-full">
+      {/* Header */}
+      <header className="border-b border-slate-900 pb-3 mb-6">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-950 uppercase">{personalInfo.fullName || 'Curriculum Vitae'}</h1>
+        <p className="text-xs font-sans tracking-wider text-slate-600 uppercase mb-2">{personalInfo.jobTitle || 'Academic Title'}</p>
+        <div className="text-xs font-sans text-slate-600 flex flex-wrap gap-x-4">
+          {personalInfo.location && <span>{personalInfo.location}</span>}
+          {personalInfo.email && <span>Email: {personalInfo.email}</span>}
+          {personalInfo.phone && <span>Tel: {personalInfo.phone}</span>}
+          {personalInfo.website && <span>Web: <a href={personalInfo.website} target="_blank" rel="noreferrer" className="underline">{personalInfo.website.replace(/^https?:\/\//, '')}</a></span>}
+        </div>
+      </header>
+
+      {/* Education */}
+      {educationList.length > 0 && (
+        <section className="mb-5">
+          <h2 className="text-xs font-sans font-bold uppercase tracking-widest text-slate-900 border-b border-slate-200 pb-1 mb-2.5">
+            Education & Degrees
+          </h2>
+          <div className="space-y-2.5">
+            {educationList.map((edu) => (
+              <div key={edu.id} className="flex justify-between items-baseline break-inside-avoid">
+                <div>
+                  <p className="font-bold text-slate-950 text-xs">{edu.degree}</p>
+                  <p className="text-slate-800 italic text-xs">{edu.institution}, {edu.fieldOfStudy}</p>
+                  {edu.gpa && <p className="text-[11px] font-sans text-slate-500">GPA: {edu.gpa}</p>}
+                </div>
+                <span className="text-xs font-sans text-slate-600">{edu.startDate} – {edu.endDate}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Appointments & Experience */}
+      {experiences.length > 0 && (
+        <section className="mb-5">
+          <h2 className="text-xs font-sans font-bold uppercase tracking-widest text-slate-900 border-b border-slate-200 pb-1 mb-2.5">
+            Academic Appointments & Positions
+          </h2>
+          <div className="space-y-3.5">
+            {experiences.map((exp) => (
+              <div key={exp.id} className="break-inside-avoid">
+                <div className="flex justify-between items-baseline font-bold text-slate-950 text-xs">
+                  <span>{exp.position}, <span className="font-normal italic">{exp.company}</span></span>
+                  <span className="text-xs font-sans font-normal text-slate-600">{exp.startDate} – {exp.isCurrent ? 'Present' : exp.endDate}</span>
+                </div>
+                <div className="text-slate-800 text-xs space-y-1 mt-1">
+                  {exp.description.split('\n').filter(Boolean).map((b, i) => (
+                    <div key={i} className="flex items-start gap-2">
+                      <span className="font-sans text-slate-400">•</span>
+                      <span>{b.replace(/^[•\-\*]\s*/, '')}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Publications / Scholarly Output */}
+      {projects.length > 0 && (
+        <section className="mb-5">
+          <h2 className="text-xs font-sans font-bold uppercase tracking-widest text-slate-900 border-b border-slate-200 pb-1 mb-2.5">
+            Publications & Works in Progress
+          </h2>
+          <div className="space-y-2 text-xs text-slate-800">
+            {projects.map((proj) => (
+              <div key={proj.id} className="break-inside-avoid">
+                <p className="font-bold text-slate-950">{proj.name}. <span className="font-normal text-slate-700">{proj.description}</span></p>
+                {proj.technologies && <p className="text-[11px] font-sans text-slate-500">Field: {proj.technologies}</p>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Certifications & Fellowships */}
+      {certifications.length > 0 && (
+        <section className="mb-5">
+          <h2 className="text-xs font-sans font-bold uppercase tracking-widest text-slate-900 border-b border-slate-200 pb-1 mb-2">
+            Grants, Fellowships & Certifications
+          </h2>
+          <ul className="text-xs text-slate-800 space-y-1">
+            {certifications.map((c) => (
+              <li key={c.id}>
+                <span className="font-semibold text-slate-950">{c.name}</span>, {c.issuingOrganization} ({c.issueDate})
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Languages & Skills */}
+      <div className="grid grid-cols-2 gap-4">
+        {skills.length > 0 && (
+          <section>
+            <h2 className="text-xs font-sans font-bold uppercase tracking-widest text-slate-900 border-b border-slate-200 pb-1 mb-1.5">
+              Methodological Expertise
+            </h2>
+            <p className="text-xs font-sans text-slate-700">{skills.map(s => s.name).join(', ')}</p>
+          </section>
+        )}
+
+        {languages.length > 0 && (
+          <section>
+            <h2 className="text-xs font-sans font-bold uppercase tracking-widest text-slate-900 border-b border-slate-200 pb-1 mb-1.5">
+              Languages
+            </h2>
+            <p className="text-xs font-sans text-slate-700">{languages.map(l => `${l.name} (${l.proficiency})`).join('; ')}</p>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+};

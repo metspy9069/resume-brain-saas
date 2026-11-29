@@ -1,0 +1,10 @@
+{
+  "name": "resumebrain-ai-gateway",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-29",
+  "vars": {
+    "ALLOWED_ORIGIN": "https://resumebrain.valixis.tech",
+    "DAILY_USER_LIMIT": "5",
+    "DAILY_GLOBAL_LIMIT": "500"
+  }
+}
